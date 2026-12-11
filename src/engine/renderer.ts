@@ -338,17 +338,6 @@ function drawDividerLayer(
   };
 }
 
-function formatGradeCountLabel(item: { count: number; failCount?: number }, unitText: string): string {
-  const fail = item.failCount ?? 0;
-  if (item.count > 0 && fail > 0) {
-    return `${item.count}${unitText} ✕${fail}`;
-  }
-  if (item.count === 0 && fail > 0) {
-    return `✕${fail}`;
-  }
-  return `${item.count}${unitText}`;
-}
-
 function drawGradesLayer(
   ctx: CanvasRenderingContext2D,
   dims: CanvasDimensions,
@@ -360,10 +349,9 @@ function drawGradesLayer(
 ): LayerBounds | null {
   if (!style.visible) return null;
 
-  const visibleItems = content.grades.filter(
-    (g) => style.showZero || g.count > 0 || (g.failCount ?? 0) > 0
-  );
-  if (visibleItems.length === 0) return null;
+  const visibleItems = content.grades.filter((g) => style.showZero || g.count > 0);
+  const showFail = (content.failCount ?? 0) > 0;
+  if (visibleItems.length === 0 && !showFail) return null;
 
   const s = dims.scale;
   const circleSize = Math.max(10, style.circleSize * s);
@@ -376,7 +364,7 @@ function drawGradesLayer(
   ctx.font = `${style.fontWeight} ${fontSize}px ${style.fontFamily}${EMOJI_FALLBACK}`;
 
   const itemMetrics = visibleItems.map((item) => {
-    const countLabel = formatGradeCountLabel(item, style.unitText);
+    const countLabel = `${item.count}${style.unitText}`;
     const textW = ctx.measureText(countLabel).width;
     if (style.countPosition === 'right') {
       return {
@@ -402,10 +390,19 @@ function drawGradesLayer(
     };
   });
 
+  const failLabel = showFail ? `✕ ${content.failCount}${style.unitText}` : '';
+  const failWidth = showFail ? ctx.measureText(failLabel).width : 0;
+  const failHeight = showFail ? Math.max(circleSize, fontSize) : 0;
+
+  const totalItemsCount = itemMetrics.length + (showFail ? 1 : 0);
   const totalWidth =
     itemMetrics.reduce((acc, m) => acc + m.itemW, 0) +
-    Math.max(0, itemMetrics.length - 1) * gap;
-  const maxHeight = Math.max(...itemMetrics.map((m) => m.itemH));
+    failWidth +
+    Math.max(0, totalItemsCount - 1) * gap;
+  const maxHeight = Math.max(
+    failHeight,
+    ...(itemMetrics.length > 0 ? itemMetrics.map((m) => m.itemH) : [0])
+  );
 
   const anchorX = style.x * dims.width;
   const anchorY = style.y * dims.height + shiftY;
@@ -460,6 +457,13 @@ function drawGradesLayer(
       }
 
       cursorX += metric.itemW + gap;
+    }
+
+    if (showFail) {
+      ctx.fillStyle = style.countColor;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(failLabel, cursorX, startY + maxHeight / 2 + 1 * s);
     }
   }
 

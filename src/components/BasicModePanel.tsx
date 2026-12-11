@@ -85,14 +85,19 @@ export const BasicModePanel: React.FC<BasicModePanelProps> = ({
 }) => {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
-  const updateGradeCount = (id: string, field: 'count' | 'failCount', delta: number) => {
+  const updateGradeCount = (id: string, delta: number) => {
     onChangeContent({
       ...content,
       grades: content.grades.map((g) =>
-        g.id === id
-          ? { ...g, [field]: Math.max(0, (g[field] ?? 0) + delta) }
-          : g
+        g.id === id ? { ...g, count: Math.max(0, g.count + delta) } : g
       ),
+    });
+  };
+
+  const updateFailCount = (delta: number) => {
+    onChangeContent({
+      ...content,
+      failCount: Math.max(0, (content.failCount ?? 0) + delta),
     });
   };
 
@@ -348,7 +353,7 @@ export const BasicModePanel: React.FC<BasicModePanelProps> = ({
       {/* 3. Grade Counts */}
       <section className="card">
         <div className="card-header">
-          <h2>난이도별 완등 / 실패(✕) 개수</h2>
+          <h2>난이도별 완등 & 실패(✕)</h2>
           <span className="hint-text">0개는 숨김 처리됩니다</span>
         </div>
 
@@ -362,50 +367,53 @@ export const BasicModePanel: React.FC<BasicModePanelProps> = ({
                 />
                 <span>{grade.label}</span>
               </div>
-              <div className="grade-stepper-rows">
-                <div className="grade-stepper-controls">
-                  <span className="stepper-tag">완등</span>
-                  <button
-                    type="button"
-                    className="stepper-btn"
-                    onClick={() => updateGradeCount(grade.id, 'count', -1)}
-                    aria-label={`${grade.label} 완등 감소`}
-                  >
-                    −
-                  </button>
-                  <span className="stepper-count">{grade.count}</span>
-                  <button
-                    type="button"
-                    className="stepper-btn"
-                    onClick={() => updateGradeCount(grade.id, 'count', 1)}
-                    aria-label={`${grade.label} 완등 증가`}
-                  >
-                    +
-                  </button>
-                </div>
-                <div className="grade-stepper-controls">
-                  <span className="stepper-tag is-fail">✕</span>
-                  <button
-                    type="button"
-                    className="stepper-btn"
-                    onClick={() => updateGradeCount(grade.id, 'failCount', -1)}
-                    aria-label={`${grade.label} 실패 감소`}
-                  >
-                    −
-                  </button>
-                  <span className="stepper-count">{grade.failCount ?? 0}</span>
-                  <button
-                    type="button"
-                    className="stepper-btn"
-                    onClick={() => updateGradeCount(grade.id, 'failCount', 1)}
-                    aria-label={`${grade.label} 실패 증가`}
-                  >
-                    +
-                  </button>
-                </div>
+              <div className="grade-stepper-controls">
+                <button
+                  type="button"
+                  className="stepper-btn"
+                  onClick={() => updateGradeCount(grade.id, -1)}
+                  aria-label={`${grade.label} 감소`}
+                >
+                  −
+                </button>
+                <span className="stepper-count">{grade.count}</span>
+                <button
+                  type="button"
+                  className="stepper-btn"
+                  onClick={() => updateGradeCount(grade.id, 1)}
+                  aria-label={`${grade.label} 증가`}
+                >
+                  +
+                </button>
               </div>
             </div>
           ))}
+
+          <div className="grade-stepper-item is-fail-item">
+            <div className="grade-stepper-label">
+              <span className="fail-x-badge">✕</span>
+              <span>못 푼 문제</span>
+            </div>
+            <div className="grade-stepper-controls">
+              <button
+                type="button"
+                className="stepper-btn"
+                onClick={() => updateFailCount(-1)}
+                aria-label="실패 개수 감소"
+              >
+                −
+              </button>
+              <span className="stepper-count">{content.failCount ?? 0}</span>
+              <button
+                type="button"
+                className="stepper-btn"
+                onClick={() => updateFailCount(1)}
+                aria-label="실패 개수 증가"
+              >
+                +
+              </button>
+            </div>
+          </div>
         </div>
       </section>
 

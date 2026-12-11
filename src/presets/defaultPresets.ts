@@ -18,6 +18,7 @@ export const DEFAULT_CONTENT: OverlayContent = {
     { id: 'brown', label: '갈색', color: '#92400e', count: 0, textColor: '#ffffff' },
     { id: 'black', label: '검정', color: '#18181b', count: 0, textColor: '#ffffff' },
   ],
+  failCount: 0,
 };
 
 export const FONT_OPTIONS = [

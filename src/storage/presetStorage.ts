@@ -75,6 +75,7 @@ export function loadAppState(): PersistedAppState {
         ...fallback.content,
         ...(parsed.content || {}),
         grades: [...savedGrades, ...missingDefaultGrades],
+        failCount: typeof parsed.content?.failCount === 'number' ? parsed.content.failCount : 0,
       },
     };
   } catch {

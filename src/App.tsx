@@ -237,16 +237,6 @@ export function App() {
         </div>
 
         <div className="top-bar-actions">
-          <button
-            type="button"
-            className="btn btn-secondary btn-sm"
-            onClick={() => setShowPresetModal(true)}
-          >
-            프리셋: {activePreset.name.slice(0, 12)}
-            {activePreset.name.length > 12 ? '…' : ''}
-            {hasUnsavedDesignChanges ? ' *' : ''}
-          </button>
-
           <div className="mode-switch" role="tablist" aria-label="작업 모드">
             <button
               type="button"

@@ -51,7 +51,6 @@ export interface GradeItem {
   label: string;
   color: string;
   count: number;
-  failCount?: number;
   textColor: string;
 }
 
@@ -111,6 +110,7 @@ export interface OverlayContent {
   title: string;
   gym: string;
   grades: GradeItem[];
+  failCount: number;
 }
 
 export interface LayerBounds {
