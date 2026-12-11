@@ -392,7 +392,7 @@ export const BasicModePanel: React.FC<BasicModePanelProps> = ({
           <div className="grade-stepper-item is-fail-item">
             <div className="grade-stepper-label">
               <span className="fail-x-badge">✕</span>
-              <span>못 푼 문제</span>
+              <span>실패</span>
             </div>
             <div className="grade-stepper-controls">
               <button
