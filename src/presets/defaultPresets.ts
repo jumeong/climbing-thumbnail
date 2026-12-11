@@ -7,12 +7,16 @@ export const DEFAULT_CONTENT: OverlayContent = {
   title: '시간이 짧아 아쉬웠던 날 🧗',
   gym: '더클라임 사당점',
   grades: [
+    { id: 'white', label: '흰색', color: '#f8fafc', count: 0, textColor: '#111827' },
+    { id: 'gray', label: '회색', color: '#9ca3af', count: 0, textColor: '#111827' },
+    { id: 'green', label: '초록', color: '#22c55e', count: 0, textColor: '#ffffff' },
+    { id: 'blue', label: '파랑', color: '#3b82f6', count: 0, textColor: '#ffffff' },
+    { id: 'navy', label: '남색', color: '#1e3a8a', count: 0, textColor: '#ffffff' },
+    { id: 'red', label: '빨강', color: '#ef4444', count: 0, textColor: '#ffffff' },
     { id: 'purple', label: '보라', color: '#8b5cf6', count: 2, textColor: '#ffffff' },
     { id: 'pink', label: '핑크', color: '#ec4899', count: 1, textColor: '#ffffff' },
-    { id: 'black', label: '검정', color: '#1f2937', count: 0, textColor: '#ffffff' },
-    { id: 'blue', label: '파랑', color: '#3b82f6', count: 0, textColor: '#ffffff' },
-    { id: 'red', label: '빨강', color: '#ef4444', count: 0, textColor: '#ffffff' },
-    { id: 'green', label: '초록', color: '#22c55e', count: 0, textColor: '#ffffff' },
+    { id: 'brown', label: '갈색', color: '#92400e', count: 0, textColor: '#ffffff' },
+    { id: 'black', label: '검정', color: '#18181b', count: 0, textColor: '#ffffff' },
   ],
 };
 

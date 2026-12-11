@@ -11,7 +11,7 @@ import {
   OverlayLayers,
   TextLayerStyle,
 } from '../types/overlay';
-import { getSafeAreaGuides } from './dimensions';
+import { getPrimarySafeBounds, getSafeAreaGuides } from './dimensions';
 
 export type BackgroundSource = HTMLImageElement | HTMLVideoElement | null;
 
@@ -136,12 +136,87 @@ function setLetterSpacing(ctx: CanvasRenderingContext2D, spacingPx: number): voi
   }
 }
 
+interface SafeRectPx {
+  minX: number;
+  maxX: number;
+  minY: number;
+  maxY: number;
+  maxWidth: number;
+}
+
+function getSafeRectPx(aspectRatio: AspectRatio, dims: CanvasDimensions): SafeRectPx {
+  const b = getPrimarySafeBounds(aspectRatio);
+  const minX = b.minX * dims.width;
+  const maxX = b.maxX * dims.width;
+  const minY = b.minY * dims.height;
+  const maxY = b.maxY * dims.height;
+  return {
+    minX,
+    maxX,
+    minY,
+    maxY,
+    maxWidth: Math.max(40, maxX - minX),
+  };
+}
+
+function splitGraphemes(text: string): string[] {
+  if (typeof Intl !== 'undefined' && 'Segmenter' in Intl) {
+    const segmenter = new Intl.Segmenter('ko', { granularity: 'grapheme' });
+    return Array.from(segmenter.segment(text), (seg) => seg.segment);
+  }
+  return Array.from(text);
+}
+
+function wrapTextToWidth(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  maxWidth: number
+): string[] {
+  const rawLines = text.split('\n');
+  const wrapped: string[] = [];
+
+  for (const rawLine of rawLines) {
+    if (!rawLine || ctx.measureText(rawLine).width <= maxWidth) {
+      wrapped.push(rawLine);
+      continue;
+    }
+
+    const graphemes = splitGraphemes(rawLine);
+    let current = '';
+    for (const ch of graphemes) {
+      const candidate = current + ch;
+      if (current && ctx.measureText(candidate).width > maxWidth) {
+        wrapped.push(current.trimEnd());
+        current = ch.trimStart();
+      } else {
+        current = candidate;
+      }
+    }
+    if (current) wrapped.push(current);
+  }
+
+  return wrapped;
+}
+
+function clampHorizontal(boxX: number, boxWidth: number, safe: SafeRectPx): number {
+  const maxAllowedX = Math.max(safe.minX, safe.maxX - boxWidth);
+  return Math.max(safe.minX, Math.min(maxAllowedX, boxX));
+}
+
+function clampVertical(boxY: number, boxHeight: number, safe: SafeRectPx): number {
+  const maxAllowedY = Math.max(safe.minY, safe.maxY - boxHeight);
+  return Math.max(safe.minY, Math.min(maxAllowedY, boxY));
+}
+
 function drawTextLayer(
   ctx: CanvasRenderingContext2D,
   dims: CanvasDimensions,
   id: DraggableLayerId,
   text: string,
-  style: TextLayerStyle
+  style: TextLayerStyle,
+  safe: SafeRectPx,
+  shiftY: number,
+  dryRun: boolean
 ): LayerBounds | null {
   if (!style.visible || !text.trim()) return null;
 
@@ -151,13 +226,15 @@ function drawTextLayer(
   const padY = style.paddingY * s;
   const radius = style.borderRadius * s;
   const lineH = fontSize * style.lineHeight;
-  const lines = text.split('\n');
 
   ctx.save();
   ctx.font = `${style.fontWeight} ${fontSize}px ${style.fontFamily}${EMOJI_FALLBACK}`;
   ctx.textBaseline = 'top';
   ctx.textAlign = style.align;
   setLetterSpacing(ctx, style.letterSpacing * s);
+
+  const maxContentW = Math.max(20, safe.maxWidth - padX * 2);
+  const lines = wrapTextToWidth(ctx, text, maxContentW);
 
   let maxLineWidth = 0;
   for (const line of lines) {
@@ -166,46 +243,49 @@ function drawTextLayer(
   }
 
   const contentHeight = lines.length * lineH;
-  const boxWidth = maxLineWidth + padX * 2;
+  const boxWidth = Math.min(safe.maxWidth, maxLineWidth + padX * 2);
   const boxHeight = contentHeight + padY * 2;
 
   const anchorX = style.x * dims.width;
-  const anchorY = style.y * dims.height;
+  const anchorY = style.y * dims.height + shiftY;
 
   let boxX = anchorX;
   if (style.align === 'center') boxX = anchorX - boxWidth / 2;
   else if (style.align === 'right') boxX = anchorX - boxWidth;
 
-  const boxY = anchorY;
+  boxX = clampHorizontal(boxX, boxWidth, safe);
+  const boxY = dryRun ? anchorY : clampVertical(anchorY, boxHeight, safe);
 
-  if (style.backgroundOpacity > 0) {
-    ctx.save();
-    ctx.fillStyle = hexToRgba(style.backgroundColor, style.backgroundOpacity);
-    if (radius > 0) {
-      drawRoundedRect(ctx, boxX, boxY, boxWidth, boxHeight, radius);
-      ctx.fill();
-    } else {
-      ctx.fillRect(boxX, boxY, boxWidth, boxHeight);
+  if (!dryRun) {
+    if (style.backgroundOpacity > 0) {
+      ctx.save();
+      ctx.fillStyle = hexToRgba(style.backgroundColor, style.backgroundOpacity);
+      if (radius > 0) {
+        drawRoundedRect(ctx, boxX, boxY, boxWidth, boxHeight, radius);
+        ctx.fill();
+      } else {
+        ctx.fillRect(boxX, boxY, boxWidth, boxHeight);
+      }
+      ctx.restore();
     }
-    ctx.restore();
+
+    if (style.textShadow) {
+      ctx.shadowColor = 'rgba(0, 0, 0, 0.55)';
+      ctx.shadowBlur = 10 * s;
+      ctx.shadowOffsetX = 0;
+      ctx.shadowOffsetY = 2 * s;
+    }
+
+    ctx.fillStyle = style.color;
+    let textX = boxX + padX;
+    if (style.align === 'center') textX = boxX + boxWidth / 2;
+    else if (style.align === 'right') textX = boxX + boxWidth - padX;
+
+    const verticalOffset = (lineH - fontSize) / 2;
+    lines.forEach((line, idx) => {
+      ctx.fillText(line, textX, boxY + padY + idx * lineH + verticalOffset);
+    });
   }
-
-  if (style.textShadow) {
-    ctx.shadowColor = 'rgba(0, 0, 0, 0.55)';
-    ctx.shadowBlur = 10 * s;
-    ctx.shadowOffsetX = 0;
-    ctx.shadowOffsetY = 2 * s;
-  }
-
-  ctx.fillStyle = style.color;
-  let textX = boxX + padX;
-  if (style.align === 'center') textX = boxX + boxWidth / 2;
-  else if (style.align === 'right') textX = boxX + boxWidth - padX;
-
-  const verticalOffset = (lineH - fontSize) / 2;
-  lines.forEach((line, idx) => {
-    ctx.fillText(line, textX, boxY + padY + idx * lineH + verticalOffset);
-  });
 
   ctx.restore();
 
@@ -221,29 +301,37 @@ function drawTextLayer(
 function drawDividerLayer(
   ctx: CanvasRenderingContext2D,
   dims: CanvasDimensions,
-  style: DividerLayerStyle
+  style: DividerLayerStyle,
+  safe: SafeRectPx,
+  shiftY: number,
+  dryRun: boolean
 ): LayerBounds | null {
   if (!style.visible || style.opacity <= 0) return null;
 
-  const lineW = style.width * dims.width;
+  const lineW = Math.min(safe.maxWidth, style.width * dims.width);
   const thickness = Math.max(1, style.thickness * dims.scale);
   const anchorX = style.x * dims.width;
-  const anchorY = style.y * dims.height;
+  const anchorY = style.y * dims.height + shiftY;
 
   let x = anchorX;
   if (style.align === 'center') x = anchorX - lineW / 2;
   else if (style.align === 'right') x = anchorX - lineW;
 
-  ctx.save();
-  ctx.fillStyle = hexToRgba(style.color, style.opacity);
-  ctx.fillRect(x, anchorY, lineW, thickness);
-  ctx.restore();
+  x = clampHorizontal(x, lineW, safe);
+  const y = dryRun ? anchorY : clampVertical(anchorY, thickness, safe);
+
+  if (!dryRun) {
+    ctx.save();
+    ctx.fillStyle = hexToRgba(style.color, style.opacity);
+    ctx.fillRect(x, y, lineW, thickness);
+    ctx.restore();
+  }
 
   const hitPad = 12 * dims.scale;
   return {
     id: 'divider',
     x,
-    y: anchorY - hitPad,
+    y: y - hitPad,
     width: lineW,
     height: thickness + hitPad * 2,
   };
@@ -253,7 +341,10 @@ function drawGradesLayer(
   ctx: CanvasRenderingContext2D,
   dims: CanvasDimensions,
   content: OverlayContent,
-  style: GradesLayerStyle
+  style: GradesLayerStyle,
+  safe: SafeRectPx,
+  shiftY: number,
+  dryRun: boolean
 ): LayerBounds | null {
   if (!style.visible) return null;
 
@@ -303,54 +394,59 @@ function drawGradesLayer(
   const maxHeight = Math.max(...itemMetrics.map((m) => m.itemH));
 
   const anchorX = style.x * dims.width;
-  const anchorY = style.y * dims.height;
+  const anchorY = style.y * dims.height + shiftY;
 
   let startX = anchorX;
   if (style.align === 'center') startX = anchorX - totalWidth / 2;
   else if (style.align === 'right') startX = anchorX - totalWidth;
 
-  let cursorX = startX;
-  for (const metric of itemMetrics) {
-    const cx =
-      style.countPosition === 'below'
-        ? cursorX + metric.itemW / 2
-        : cursorX + radius;
-    const cy =
-      style.countPosition === 'below'
-        ? anchorY + radius
-        : anchorY + metric.itemH / 2;
+  startX = clampHorizontal(startX, totalWidth, safe);
+  const startY = dryRun ? anchorY : clampVertical(anchorY, maxHeight, safe);
 
-    // Circle
-    ctx.beginPath();
-    ctx.arc(cx, cy, radius, 0, Math.PI * 2);
-    ctx.fillStyle = metric.item.color;
-    ctx.fill();
+  if (!dryRun) {
+    let cursorX = startX;
+    for (const metric of itemMetrics) {
+      const cx =
+        style.countPosition === 'below'
+          ? cursorX + metric.itemW / 2
+          : cursorX + radius;
+      const cy =
+        style.countPosition === 'below'
+          ? startY + radius
+          : startY + metric.itemH / 2;
 
-    if (style.circleBorderWidth > 0) {
-      ctx.lineWidth = style.circleBorderWidth * s;
-      ctx.strokeStyle = style.circleBorderColor;
-      ctx.stroke();
+      // Circle
+      ctx.beginPath();
+      ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+      ctx.fillStyle = metric.item.color;
+      ctx.fill();
+
+      if (style.circleBorderWidth > 0) {
+        ctx.lineWidth = style.circleBorderWidth * s;
+        ctx.strokeStyle = style.circleBorderColor;
+        ctx.stroke();
+      }
+
+      // Count text
+      if (style.countPosition === 'inside') {
+        ctx.fillStyle = metric.item.textColor || style.countColor;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(metric.countLabel, cx, cy + 1 * s);
+      } else if (style.countPosition === 'right') {
+        ctx.fillStyle = style.countColor;
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(metric.countLabel, cx + radius + innerGap, cy + 1 * s);
+      } else {
+        ctx.fillStyle = style.countColor;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'top';
+        ctx.fillText(metric.countLabel, cx, startY + circleSize + innerGap * 0.7);
+      }
+
+      cursorX += metric.itemW + gap;
     }
-
-    // Count text
-    if (style.countPosition === 'inside') {
-      ctx.fillStyle = metric.item.textColor || style.countColor;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(metric.countLabel, cx, cy + 1 * s);
-    } else if (style.countPosition === 'right') {
-      ctx.fillStyle = style.countColor;
-      ctx.textAlign = 'left';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(metric.countLabel, cx + radius + innerGap, cy + 1 * s);
-    } else {
-      ctx.fillStyle = style.countColor;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'top';
-      ctx.fillText(metric.countLabel, cx, anchorY + circleSize + innerGap * 0.7);
-    }
-
-    cursorX += metric.itemW + gap;
   }
 
   ctx.restore();
@@ -358,7 +454,7 @@ function drawGradesLayer(
   return {
     id: 'grades',
     x: startX,
-    y: anchorY,
+    y: startY,
     width: totalWidth,
     height: maxHeight,
   };
@@ -441,19 +537,37 @@ export function renderOverlayScene(
   // Bottom gradient
   drawGradient(ctx, dimensions, layers.gradient);
 
-  const boundsList: LayerBounds[] = [];
+  const safe = getSafeRectPx(aspectRatio, dimensions);
 
-  const pushBounds = (b: LayerBounds | null) => {
-    if (b) boundsList.push(b);
+  const runLayerPass = (shiftY: number, dryRun: boolean): LayerBounds[] => {
+    const list: LayerBounds[] = [];
+    const push = (b: LayerBounds | null) => {
+      if (b) list.push(b);
+    };
+    push(drawTextLayer(ctx, dimensions, 'serial', content.serial, layers.serial, safe, shiftY, dryRun));
+    push(drawTextLayer(ctx, dimensions, 'date', content.date, layers.date, safe, shiftY, dryRun));
+    push(drawTextLayer(ctx, dimensions, 'subtitle', content.subtitle, layers.subtitle, safe, shiftY, dryRun));
+    push(drawTextLayer(ctx, dimensions, 'title', content.title, layers.title, safe, shiftY, dryRun));
+    push(drawDividerLayer(ctx, dimensions, layers.divider, safe, shiftY, dryRun));
+    push(drawTextLayer(ctx, dimensions, 'gym', content.gym, layers.gym, safe, shiftY, dryRun));
+    push(drawGradesLayer(ctx, dimensions, content, layers.grades, safe, shiftY, dryRun));
+    return list;
   };
 
-  pushBounds(drawTextLayer(ctx, dimensions, 'serial', content.serial, layers.serial));
-  pushBounds(drawTextLayer(ctx, dimensions, 'date', content.date, layers.date));
-  pushBounds(drawTextLayer(ctx, dimensions, 'subtitle', content.subtitle, layers.subtitle));
-  pushBounds(drawTextLayer(ctx, dimensions, 'title', content.title, layers.title));
-  pushBounds(drawDividerLayer(ctx, dimensions, layers.divider));
-  pushBounds(drawTextLayer(ctx, dimensions, 'gym', content.gym, layers.gym));
-  pushBounds(drawGradesLayer(ctx, dimensions, content, layers.grades));
+  const measuredBounds = runLayerPass(0, true);
+  let shiftY = 0;
+  if (measuredBounds.length > 0) {
+    const minTop = Math.min(...measuredBounds.map((b) => b.y));
+    const maxBottom = Math.max(...measuredBounds.map((b) => b.y + b.height));
+    if (maxBottom > safe.maxY) {
+      shiftY = safe.maxY - maxBottom;
+    }
+    if (minTop + shiftY < safe.minY) {
+      shiftY = safe.minY - minTop;
+    }
+  }
+
+  const boundsList = runLayerPass(shiftY, false);
 
   if (showSafeArea) {
     drawSafeAreaGuides(ctx, dimensions, aspectRatio);

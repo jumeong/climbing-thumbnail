@@ -61,6 +61,12 @@ export function loadAppState(): PersistedAppState {
     const raw = localStorage.getItem(STATE_KEY);
     if (!raw) return fallback;
     const parsed = JSON.parse(raw) as Partial<PersistedAppState>;
+    const savedGrades = Array.isArray(parsed.content?.grades)
+      ? parsed.content.grades
+      : fallback.content.grades;
+    const savedIds = new Set(savedGrades.map((g) => g.id));
+    const missingDefaultGrades = fallback.content.grades.filter((g) => !savedIds.has(g.id));
+
     return {
       activePresetId: parsed.activePresetId || fallback.activePresetId,
       aspectRatio: parsed.aspectRatio || fallback.aspectRatio,
@@ -68,9 +74,7 @@ export function loadAppState(): PersistedAppState {
       content: {
         ...fallback.content,
         ...(parsed.content || {}),
-        grades: Array.isArray(parsed.content?.grades)
-          ? parsed.content.grades
-          : fallback.content.grades,
+        grades: [...savedGrades, ...missingDefaultGrades],
       },
     };
   } catch {

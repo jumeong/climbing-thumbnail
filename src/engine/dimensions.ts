@@ -41,6 +41,30 @@ export interface SafeAreaGuide {
   dashed?: boolean;
 }
 
+export interface SafeBounds {
+  minX: number; // 0..1
+  maxX: number; // 0..1
+  minY: number; // 0..1
+  maxY: number; // 0..1
+}
+
+export function getPrimarySafeBounds(aspectRatio: AspectRatio): SafeBounds {
+  if (aspectRatio === '9:16') {
+    return {
+      minX: 0.05,
+      maxX: 0.85,
+      minY: 0.14,
+      maxY: 0.86,
+    };
+  }
+  return {
+    minX: 0.05,
+    maxX: 0.95,
+    minY: 0.05,
+    maxY: 0.95,
+  };
+}
+
 /**
  * Returns safe area guides tailored to the selected aspect ratio.
  * Helps prevent Instagram Reels / Feed UI overlays from covering key text.
