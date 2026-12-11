@@ -26,7 +26,7 @@ export const PowerPreviewToolbar: React.FC<PreviewToolbarProps> = ({
   return (
     <div className="preview-toolbar">
       <span className="preview-dims">
-        {aspectRatio} · {dims.width}×{dims.height}
+        {aspectRatio} · {dims.width}×{dims.height} ({resolution === '4k' ? '4K' : '기본'})
       </span>
 
       <div className="preview-toolbar-btns">

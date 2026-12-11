@@ -146,10 +146,11 @@ interface SafeRectPx {
 
 function getSafeRectPx(aspectRatio: AspectRatio, dims: CanvasDimensions): SafeRectPx {
   const b = getPrimarySafeBounds(aspectRatio);
-  const minX = b.minX * dims.width;
-  const maxX = b.maxX * dims.width;
-  const minY = b.minY * dims.height;
-  const maxY = b.maxY * dims.height;
+  const pad = 12 * dims.scale;
+  const minX = b.minX * dims.width + pad;
+  const maxX = b.maxX * dims.width - pad;
+  const minY = b.minY * dims.height + pad;
+  const maxY = b.maxY * dims.height - pad;
   return {
     minX,
     maxX,
