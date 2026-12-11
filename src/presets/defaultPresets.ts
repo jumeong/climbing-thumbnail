@@ -3,8 +3,8 @@ import { OverlayContent, OverlayDesignPreset } from '../types/overlay';
 export const DEFAULT_CONTENT: OverlayContent = {
   serial: '#192',
   date: '2026. 12. 11 FRI',
-  subtitle: '금요일 퇴근클 더클 사당',
-  title: '시간이 짧아 아쉬웠던 날 🧗',
+  subtitle: '소제목',
+  title: '메인제목',
   gym: '더클라임 사당점',
   grades: [
     { id: 'white', label: '흰색', color: '#f8fafc', count: 0, textColor: '#111827' },

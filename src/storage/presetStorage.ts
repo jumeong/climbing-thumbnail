@@ -67,6 +67,13 @@ export function loadAppState(): PersistedAppState {
     const savedIds = new Set(savedGrades.map((g) => g.id));
     const missingDefaultGrades = fallback.content.grades.filter((g) => !savedIds.has(g.id));
 
+    const rawSubtitle = parsed.content?.subtitle;
+    const rawTitle = parsed.content?.title;
+    const subtitle =
+      rawSubtitle === '금요일 퇴근클 더클 사당' ? fallback.content.subtitle : rawSubtitle;
+    const title =
+      rawTitle === '시간이 짧아 아쉬웠던 날 🧗' ? fallback.content.title : rawTitle;
+
     return {
       activePresetId: parsed.activePresetId || fallback.activePresetId,
       aspectRatio: parsed.aspectRatio || fallback.aspectRatio,
@@ -74,6 +81,8 @@ export function loadAppState(): PersistedAppState {
       content: {
         ...fallback.content,
         ...(parsed.content || {}),
+        ...(subtitle !== undefined ? { subtitle } : {}),
+        ...(title !== undefined ? { title } : {}),
         grades: [...savedGrades, ...missingDefaultGrades],
         failCount: typeof parsed.content?.failCount === 'number' ? parsed.content.failCount : 0,
       },

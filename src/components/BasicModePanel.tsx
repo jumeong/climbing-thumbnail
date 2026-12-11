@@ -333,18 +333,18 @@ export const BasicModePanel: React.FC<BasicModePanelProps> = ({
             type="text"
             value={content.subtitle}
             onChange={(e) => onChangeContent({ ...content, subtitle: e.target.value })}
-            placeholder="금요일 퇴근클 더클 사당"
+            placeholder="소제목"
           />
         </div>
 
         <div className="field">
-          <label htmlFor="input-title">메인 제목 (줄바꿈 지원)</label>
+          <label htmlFor="input-title">메인 제목</label>
           <textarea
             id="input-title"
             rows={2}
             value={content.title}
             onChange={(e) => onChangeContent({ ...content, title: e.target.value })}
-            placeholder="시간이 짧아 아쉬웠던 날 🧗"
+            placeholder="메인제목"
           />
         </div>
 
