@@ -24,13 +24,35 @@ interface BasicModePanelProps {
 
 const WEEKDAYS = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
 
-function formatTodayString(): string {
-  const now = new Date();
-  const y = now.getFullYear();
-  const m = String(now.getMonth() + 1).padStart(2, '0');
-  const d = String(now.getDate()).padStart(2, '0');
-  const day = WEEKDAYS[now.getDay()];
+function formatDateObj(date: Date): string {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  const day = WEEKDAYS[date.getDay()];
   return `${y}. ${m}. ${d} ${day}`;
+}
+
+function formatTodayString(): string {
+  return formatDateObj(new Date());
+}
+
+function parseToIsoDate(dateStr: string): string {
+  const match = dateStr.match(/(\d{4})\D+(\d{1,2})\D+(\d{1,2})/);
+  if (!match) {
+    const now = new Date();
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(
+      now.getDate()
+    ).padStart(2, '0')}`;
+  }
+  const [, y, m, d] = match;
+  return `${y}-${m.padStart(2, '0')}-${d.padStart(2, '0')}`;
+}
+
+function formatIsoToOverlayDate(iso: string): string {
+  const parts = iso.split('-').map((n) => parseInt(n, 10));
+  if (parts.length !== 3 || parts.some(Number.isNaN)) return formatTodayString();
+  const [y, m, d] = parts;
+  return formatDateObj(new Date(y, m - 1, d));
 }
 
 function incrementSerial(serial: string): string {
@@ -243,13 +265,39 @@ export const BasicModePanel: React.FC<BasicModePanelProps> = ({
           <div className="field">
             <div className="field-label-row">
               <label htmlFor="input-date">날짜 및 요일</label>
-              <button
-                type="button"
-                className="chip-btn"
-                onClick={() => onChangeContent({ ...content, date: formatTodayString() })}
-              >
-                오늘
-              </button>
+              <div className="btn-row">
+                <span className="chip-btn date-picker-chip">
+                  달력
+                  <input
+                    type="date"
+                    className="date-picker-overlay"
+                    value={parseToIsoDate(content.date)}
+                    onClick={(e) => {
+                      try {
+                        e.currentTarget.showPicker?.();
+                      } catch {
+                        // ignore on browsers without showPicker
+                      }
+                    }}
+                    onChange={(e) => {
+                      if (e.target.value) {
+                        onChangeContent({
+                          ...content,
+                          date: formatIsoToOverlayDate(e.target.value),
+                        });
+                      }
+                    }}
+                    aria-label="달력에서 날짜 선택"
+                  />
+                </span>
+                <button
+                  type="button"
+                  className="chip-btn"
+                  onClick={() => onChangeContent({ ...content, date: formatTodayString() })}
+                >
+                  오늘
+                </button>
+              </div>
             </div>
             <input
               id="input-date"
