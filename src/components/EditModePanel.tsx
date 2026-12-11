@@ -104,6 +104,15 @@ export const EditModePanel: React.FC<EditModePanelProps> = ({
     });
   };
 
+  const moveGradeItem = (index: number, delta: -1 | 1) => {
+    const target = index + delta;
+    if (target < 0 || target >= content.grades.length) return;
+    const next = [...content.grades];
+    const [moved] = next.splice(index, 1);
+    next.splice(target, 0, moved);
+    onChangeContent({ ...content, grades: next });
+  };
+
   const renderAlignButtons = (value: TextAlign, onChange: (a: TextAlign) => void) => (
     <div className="segmented-control">
       {(['left', 'center', 'right'] as TextAlign[]).map((align) => (
@@ -601,7 +610,7 @@ export const EditModePanel: React.FC<EditModePanelProps> = ({
           </div>
 
           <div className="grade-edit-list">
-            {content.grades.map((g) => (
+            {content.grades.map((g, idx) => (
               <div key={g.id} className="grade-edit-row">
                 <input
                   type="color"
@@ -615,13 +624,33 @@ export const EditModePanel: React.FC<EditModePanelProps> = ({
                   onChange={(e) => updateGradeItem(g.id, { label: e.target.value })}
                   placeholder="난이도명"
                 />
-                <button
-                  type="button"
-                  className="btn btn-ghost btn-sm"
-                  onClick={() => removeGradeItem(g.id)}
-                >
-                  삭제
-                </button>
+                <div className="btn-row">
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-xs"
+                    disabled={idx === 0}
+                    onClick={() => moveGradeItem(idx, -1)}
+                    aria-label={`${g.label} 위로`}
+                  >
+                    ▲
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-xs"
+                    disabled={idx === content.grades.length - 1}
+                    onClick={() => moveGradeItem(idx, 1)}
+                    aria-label={`${g.label} 아래로`}
+                  >
+                    ▼
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm"
+                    onClick={() => removeGradeItem(g.id)}
+                  >
+                    삭제
+                  </button>
+                </div>
               </div>
             ))}
           </div>

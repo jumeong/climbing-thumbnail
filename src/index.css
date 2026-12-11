@@ -526,6 +526,11 @@ input[type='color'] {
   line-height: 1;
 }
 
+.stepper-btn:disabled {
+  opacity: 0.3;
+  cursor: not-allowed;
+}
+
 .stepper-count {
   min-width: 18px;
   text-align: center;

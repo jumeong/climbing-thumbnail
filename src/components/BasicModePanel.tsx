@@ -1,4 +1,4 @@
-import React, { useRef } from 'react';
+import React, { useRef, useState } from 'react';
 import { ASPECT_RATIO_OPTIONS } from '../engine/dimensions';
 import { MediaState } from '../hooks/useMediaLoader';
 import {
@@ -84,6 +84,16 @@ export const BasicModePanel: React.FC<BasicModePanelProps> = ({
   onExport,
 }) => {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const [isReorderingGrades, setIsReorderingGrades] = useState(false);
+
+  const moveGrade = (index: number, delta: -1 | 1) => {
+    const target = index + delta;
+    if (target < 0 || target >= content.grades.length) return;
+    const next = [...content.grades];
+    const [moved] = next.splice(index, 1);
+    next.splice(target, 0, moved);
+    onChangeContent({ ...content, grades: next });
+  };
 
   const updateGradeCount = (id: string, delta: number) => {
     onChangeContent({
@@ -354,11 +364,19 @@ export const BasicModePanel: React.FC<BasicModePanelProps> = ({
       <section className="card">
         <div className="card-header">
           <h2>난이도별 완등 & 실패(✕)</h2>
-          <span className="hint-text">0개는 숨김 처리됩니다</span>
+          <div className="btn-row">
+            <button
+              type="button"
+              className={`chip-toggle ${isReorderingGrades ? 'active' : ''}`}
+              onClick={() => setIsReorderingGrades((v) => !v)}
+            >
+              {isReorderingGrades ? '순서 완료' : '순서 변경'}
+            </button>
+          </div>
         </div>
 
         <div className="grades-stepper-grid">
-          {content.grades.map((grade) => (
+          {content.grades.map((grade, idx) => (
             <div key={grade.id} className="grade-stepper-item">
               <div className="grade-stepper-label">
                 <span
@@ -367,25 +385,48 @@ export const BasicModePanel: React.FC<BasicModePanelProps> = ({
                 />
                 <span>{grade.label}</span>
               </div>
-              <div className="grade-stepper-controls">
-                <button
-                  type="button"
-                  className="stepper-btn"
-                  onClick={() => updateGradeCount(grade.id, -1)}
-                  aria-label={`${grade.label} 감소`}
-                >
-                  −
-                </button>
-                <span className="stepper-count">{grade.count}</span>
-                <button
-                  type="button"
-                  className="stepper-btn"
-                  onClick={() => updateGradeCount(grade.id, 1)}
-                  aria-label={`${grade.label} 증가`}
-                >
-                  +
-                </button>
-              </div>
+              {isReorderingGrades ? (
+                <div className="grade-stepper-controls">
+                  <button
+                    type="button"
+                    className="stepper-btn"
+                    disabled={idx === 0}
+                    onClick={() => moveGrade(idx, -1)}
+                    aria-label={`${grade.label} 앞으로`}
+                  >
+                    ◀
+                  </button>
+                  <button
+                    type="button"
+                    className="stepper-btn"
+                    disabled={idx === content.grades.length - 1}
+                    onClick={() => moveGrade(idx, 1)}
+                    aria-label={`${grade.label} 뒤로`}
+                  >
+                    ▶
+                  </button>
+                </div>
+              ) : (
+                <div className="grade-stepper-controls">
+                  <button
+                    type="button"
+                    className="stepper-btn"
+                    onClick={() => updateGradeCount(grade.id, -1)}
+                    aria-label={`${grade.label} 감소`}
+                  >
+                    −
+                  </button>
+                  <span className="stepper-count">{grade.count}</span>
+                  <button
+                    type="button"
+                    className="stepper-btn"
+                    onClick={() => updateGradeCount(grade.id, 1)}
+                    aria-label={`${grade.label} 증가`}
+                  >
+                    +
+                  </button>
+                </div>
+              )}
             </div>
           ))}
 
