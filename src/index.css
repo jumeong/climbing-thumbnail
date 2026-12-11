@@ -450,18 +450,24 @@ input[type='color'] {
 
 .grades-stepper-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
   gap: 8px;
 }
 
 .grade-stepper-item {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
+  flex-direction: column;
+  gap: 8px;
   background: var(--surface-2);
   border: 1px solid var(--border);
   border-radius: 10px;
-  padding: 8px 10px;
+  padding: 9px 10px;
+}
+
+.grade-stepper-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
 }
 
 .grade-stepper-label {
@@ -484,6 +490,17 @@ input[type='color'] {
   display: flex;
   align-items: center;
   gap: 6px;
+}
+
+.stepper-tag {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-muted);
+  margin-right: auto;
+}
+
+.stepper-tag.is-fail {
+  color: #f87171;
 }
 
 .stepper-btn {

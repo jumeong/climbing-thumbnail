@@ -338,6 +338,17 @@ function drawDividerLayer(
   };
 }
 
+function formatGradeCountLabel(item: { count: number; failCount?: number }, unitText: string): string {
+  const fail = item.failCount ?? 0;
+  if (item.count > 0 && fail > 0) {
+    return `${item.count}${unitText} ✕${fail}`;
+  }
+  if (item.count === 0 && fail > 0) {
+    return `✕${fail}`;
+  }
+  return `${item.count}${unitText}`;
+}
+
 function drawGradesLayer(
   ctx: CanvasRenderingContext2D,
   dims: CanvasDimensions,
@@ -349,7 +360,9 @@ function drawGradesLayer(
 ): LayerBounds | null {
   if (!style.visible) return null;
 
-  const visibleItems = content.grades.filter((g) => style.showZero || g.count > 0);
+  const visibleItems = content.grades.filter(
+    (g) => style.showZero || g.count > 0 || (g.failCount ?? 0) > 0
+  );
   if (visibleItems.length === 0) return null;
 
   const s = dims.scale;
@@ -363,7 +376,7 @@ function drawGradesLayer(
   ctx.font = `${style.fontWeight} ${fontSize}px ${style.fontFamily}${EMOJI_FALLBACK}`;
 
   const itemMetrics = visibleItems.map((item) => {
-    const countLabel = `${item.count}${style.unitText}`;
+    const countLabel = formatGradeCountLabel(item, style.unitText);
     const textW = ctx.measureText(countLabel).width;
     if (style.countPosition === 'right') {
       return {

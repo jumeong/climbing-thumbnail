@@ -51,6 +51,7 @@ export interface GradeItem {
   label: string;
   color: string;
   count: number;
+  failCount?: number;
   textColor: string;
 }
 
